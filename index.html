@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vocal Studio</title>
-<meta name="vs-version" content="1.1.0">
+<meta name="vs-version" content="1.1.1">
 <style>
 :root{
   --bg:#111315; --panel:#1a1d21; --panel2:#22262b; --line:#31363d; --txt:#eceef0; --mut:#98a1ab;
@@ -168,11 +168,9 @@ a{color:var(--acc)}
 
 <section class="card">
   <h2><span class="num">3</span> La voix</h2>
-  <p class="hint">Choisissez un personnage tout prêt (sombre, techno, underground) ou une voix dans la liste. ▶ fait entendre un essai, ★ garde vos préférées en tête.</p>
-  <div class="subh">Personnages tout prêts (voix + débit + effets)</div>
+  <p class="hint">Choisissez une famille de voix ci-dessous : la liste change à chaque onglet. ▶ fait entendre un essai, un clic sur la carte choisit la voix.</p>
   <div class="tabs" id="charTabs"></div>
-  <div class="chars" id="chars"></div>
-  <div class="subh">Toutes les voix</div>
+  <div class="voices" id="chars"></div>
   <div class="voices" id="voices"></div>
   <div class="row" style="margin-top:14px">
     <div class="f sl">
@@ -572,25 +570,26 @@ function satCurve(amount){
   for(let i=0;i<n;i++){ const x = i*2/(n-1) - 1; c[i] = amount<=0 ? x : Math.tanh(k*x)/norm; }
   return c;
 }
-async function renderFx(){
-  if(!current) return null;
-  const src = current.buf, sr = 48000, rate = Math.pow(2, fx.pitch/12);
-  const beat = 60/fx.bpm, echoT = beat*[1, 0.5, 0.75, 0.25][fx.div];
+async function renderFx(srcOpt, fxOpt){
+  if(!srcOpt && !current) return null;
+  const F = fxOpt || fx;
+  const src = srcOpt || current.buf, sr = 48000, rate = Math.pow(2, F.pitch/12);
+  const beat = 60/F.bpm, echoT = beat*[1, 0.5, 0.75, 0.25][F.div];
   const voiceDur = src.duration/rate;
   let tail = 0.15;
-  if(fx.rev>0) tail = Math.max(tail, fx.revSize);
-  if(fx.echo>0) tail = Math.max(tail, Math.min(8, echoT * Math.max(2, Math.log(0.02)/Math.log(Math.max(0.05, fx.fb/100)))));
+  if(F.rev>0) tail = Math.max(tail, F.revSize);
+  if(F.echo>0) tail = Math.max(tail, Math.min(8, echoT * Math.max(2, Math.log(0.02)/Math.log(Math.max(0.05, F.fb/100)))));
   let total = voiceDur + tail;
-  if($("snap").checked){ const bar = 240/fx.bpm; total = Math.ceil(total/bar - 1e-6)*bar; }
+  if($("snap").checked){ const bar = 240/F.bpm; total = Math.ceil(total/bar - 1e-6)*bar; }
   const c = new OfflineAudioContext(2, Math.ceil(total*sr), sr);
 
   const s = c.createBufferSource(); s.buffer = src; s.playbackRate.value = rate;
   const pre = c.createGain(); s.connect(pre);
 
   // bruit de fond (souffle + craquements), présent pendant la voix
-  if(fx.noise>0 || fx.crackle>0){
+  if(F.noise>0 || F.crackle>0){
     const n = Math.ceil(voiceDur*sr), nb = c.createBuffer(1, n, sr), d = nb.getChannelData(0);
-    const hiss = Math.pow(fx.noise/100, 2)*0.05, cr = fx.crackle/100;
+    const hiss = Math.pow(F.noise/100, 2)*0.05, cr = F.crackle/100;
     let lpv = 0;
     for(let i=0;i<n;i++){
       let v = (Math.random()*2-1)*hiss;
@@ -601,34 +600,34 @@ async function renderFx(){
     const ns = c.createBufferSource(); ns.buffer = nb; ns.connect(pre); ns.start(0);
   }
 
-  const hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = fx.hp; hp.Q.value = 0.7;
-  const hp2 = c.createBiquadFilter(); hp2.type = "highpass"; hp2.frequency.value = fx.hp; hp2.Q.value = 0.7;
-  const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = fx.lp; lp.Q.value = 0.7;
-  const lp2 = c.createBiquadFilter(); lp2.type = "lowpass"; lp2.frequency.value = fx.lp; lp2.Q.value = 0.7;
-  const ws = c.createWaveShaper(); ws.curve = satCurve(fx.sat/100); ws.oversample = "4x";
+  const hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = F.hp; hp.Q.value = 0.7;
+  const hp2 = c.createBiquadFilter(); hp2.type = "highpass"; hp2.frequency.value = F.hp; hp2.Q.value = 0.7;
+  const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = F.lp; lp.Q.value = 0.7;
+  const lp2 = c.createBiquadFilter(); lp2.type = "lowpass"; lp2.frequency.value = F.lp; lp2.Q.value = 0.7;
+  const ws = c.createWaveShaper(); ws.curve = satCurve(F.sat/100); ws.oversample = "4x";
   pre.connect(hp); hp.connect(hp2); hp2.connect(ws); ws.connect(lp); lp.connect(lp2);
 
   const bus = c.createGain(); lp2.connect(bus);          // voix traitée (sèche)
-  if(fx.robot>0){
-    const a = fx.robot/100, cd = c.createDelay(0.05); cd.delayTime.value = 0.0062;
+  if(F.robot>0){
+    const a = F.robot/100, cd = c.createDelay(0.05); cd.delayTime.value = 0.0062;
     const cf = c.createGain(); cf.gain.value = 0.45 + 0.45*a;
     const cw = c.createGain(); cw.gain.value = a*0.9;
     lp2.connect(cd); cd.connect(cf); cf.connect(cd); cd.connect(cw); cw.connect(bus);
   }
-  const out = c.createGain(); out.gain.value = fx.vol/100;
+  const out = c.createGain(); out.gain.value = F.vol/100;
   bus.connect(out);
 
-  if(fx.echo>0){
+  if(F.echo>0){
     const dl = c.createDelay(4); dl.delayTime.value = Math.min(3.9, echoT);
-    const fbk = c.createGain(); fbk.gain.value = fx.fb/100;
+    const fbk = c.createGain(); fbk.gain.value = F.fb/100;
     const damp = c.createBiquadFilter(); damp.type = "lowpass"; damp.frequency.value = 4500;
-    const wet = c.createGain(); wet.gain.value = fx.echo/100;
+    const wet = c.createGain(); wet.gain.value = F.echo/100;
     bus.connect(dl); dl.connect(damp); damp.connect(fbk); fbk.connect(dl); damp.connect(wet); wet.connect(out);
-    if(fx.rev>0){ const toRev = c.createGain(); toRev.gain.value = 0.5; wet.connect(toRev); toRev._rev = true; bus._echoToRev = toRev; }
+    if(F.rev>0){ const toRev = c.createGain(); toRev.gain.value = 0.5; wet.connect(toRev); toRev._rev = true; bus._echoToRev = toRev; }
   }
-  if(fx.rev>0){
-    const cv = c.createConvolver(); cv.buffer = impulse(c, fx.revSize);
-    const wet = c.createGain(); wet.gain.value = (fx.rev/100)*0.9;
+  if(F.rev>0){
+    const cv = c.createConvolver(); cv.buffer = impulse(c, F.revSize);
+    const wet = c.createGain(); wet.gain.value = (F.rev/100)*0.9;
     bus.connect(cv); if(bus._echoToRev) bus._echoToRev.connect(cv);
     cv.connect(wet); wet.connect(out);
   }
@@ -637,8 +636,8 @@ async function renderFx(){
   const buf = await c.startRendering();
 
   // lo-fi : réduction de définition, appliquée sur le résultat
-  if(fx.lofi>0){
-    const a = fx.lofi/100, hold = 1 + Math.round(a*14), levels = Math.pow(2, 16 - a*11);
+  if(F.lofi>0){
+    const a = F.lofi/100, hold = 1 + Math.round(a*14), levels = Math.pow(2, 16 - a*11);
     for(let ch=0; ch<buf.numberOfChannels; ch++){
       const d = buf.getChannelData(ch); let h = 0;
       for(let i=0;i<d.length;i++){ if(i%hold===0) h = Math.round(d[i]*levels)/levels; d[i] = h; }
@@ -648,8 +647,8 @@ async function renderFx(){
   let peak = 0;
   for(let ch=0; ch<buf.numberOfChannels; ch++){ const d = buf.getChannelData(ch); for(let i=0;i<d.length;i++){ const v = Math.abs(d[i]); if(v>peak) peak = v; } }
   if(peak>0){
-    const target = 0.89 * ($("norm").checked ? 1 : Math.min(1, fx.vol/100));
-    const g = $("norm").checked ? (0.89*(fx.vol/100))/peak : (peak>0.98 ? 0.98/peak : 1);
+    const target = 0.89 * ($("norm").checked ? 1 : Math.min(1, F.vol/100));
+    const g = $("norm").checked ? (0.89*(F.vol/100))/peak : (peak>0.98 ? 0.98/peak : 1);
     if(g!==1) for(let ch=0; ch<buf.numberOfChannels; ch++){ const d = buf.getChannelData(ch); for(let i=0;i<d.length;i++) d[i] *= g; }
   }
   return buf;
@@ -717,15 +716,38 @@ function applyChar(c){
   charCat = c.cat; store.set("charCat", charCat);
   renderChars(); renderVoices();
 }
+const charPreview = {};
+const SAMPLE = "Usually, the things we chase the hardest are the ones that end up wearing us down. [pause] Funny, isn't it?";
 function renderChars(){
-  const cats = ["Sombres","Techno","Underground"], tb = $("charTabs"); tb.innerHTML = "";
+  const cats = ["Sombres","Techno","Underground","Voix neutres"], tb = $("charTabs"); tb.innerHTML = "";
+  if(!cats.includes(charCat)) charCat = "Sombres";
   cats.forEach(k => { const b = document.createElement("button"); b.textContent = k; if(k===charCat) b.className = "on"; b.onclick = () => { charCat = k; store.set("charCat", k); renderChars(); }; tb.appendChild(b); });
+  const neutral = charCat==="Voix neutres";
+  $("voices").classList.toggle("hidden", !neutral); $("chars").classList.toggle("hidden", neutral);
   const box = $("chars"); box.innerHTML = "";
+  if(neutral) return;
   CHARS.filter(c => c.cat===charCat).forEach(c => {
-    const b = document.createElement("button"); b.className = "char"+(c.id===selChar?" sel":"");
-    const n = document.createElement("b"); n.textContent = c.n; const d = document.createElement("small"); d.textContent = c.d;
-    b.append(n, d); b.onclick = () => { applyChar(c); if(current) setStatus("stVoice", "Personnage « "+c.n+" » choisi. Cliquez sur « Créer la voix » pour l'entendre avec ce personnage.", "ok"); };
-    box.appendChild(b);
+    const d = document.createElement("div"); d.className = "voice"+(c.id===selChar?" sel":"");
+    const t = document.createElement("div"); t.className = "t";
+    const n = document.createElement("div"); n.className = "n"; n.style.textTransform = "none"; n.textContent = c.n;
+    const ds = document.createElement("div"); ds.className = "d"; ds.textContent = c.d;
+    t.append(n, ds);
+    const p = document.createElement("button"); p.className = "small"; p.textContent = "▶"; p.title = "Écouter ce personnage";
+    p.onclick = async e => {
+      e.stopPropagation(); p.disabled = true; p.textContent = "…";
+      try{
+        if(!charPreview[c.id]){
+          const v = voices.some(x => x.id===c.voice) ? c.voice : selVoice;
+          const raw = await decode(await tts(c.wrap.reduce((x, tag) => "<"+tag+">"+x+"</"+tag+">", SAMPLE), v, c.speed));
+          charPreview[c.id] = await renderFx(raw, Object.assign({}, DEF, {bpm:fx.bpm}, c.fx));
+        }
+        playBuffer(charPreview[c.id]); setStatus("stVoice", "");
+      }catch(err){ setStatus("stVoice", err.message, "err"); }
+      p.disabled = false; p.textContent = "▶";
+    };
+    d.append(t, p);
+    d.onclick = () => { applyChar(c); setStatus("stVoice", "Personnage « "+c.n+" » choisi. Cliquez sur « Créer la voix » pour l'obtenir avec votre texte.", "ok"); };
+    box.appendChild(d);
   });
 }
 
