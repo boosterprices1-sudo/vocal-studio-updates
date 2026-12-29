@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vocal Studio</title>
-<meta name="vs-version" content="1.1.1">
+<meta name="vs-version" content="1.1.2">
 <style>
 :root{
   --bg:#111315; --panel:#1a1d21; --panel2:#22262b; --line:#31363d; --txt:#eceef0; --mut:#98a1ab;
@@ -246,6 +246,23 @@ async function apiError(r){
   if(r.status===429) return new Error("Trop de demandes ou crédit xAI épuisé. Détail : "+String(m).slice(0,200));
   return new Error("Erreur du service xAI ("+r.status+") : "+String(m).slice(0,300));
 }
+function busy(id, msg){
+  const t0 = Date.now(); setStatus(id, msg);
+  const h = setInterval(() => setStatus(id, msg+" ("+Math.round((Date.now()-t0)/1000)+" s)"), 1000);
+  return () => clearInterval(h);
+}
+async function chatText(system, user, temperature){
+  const r = await fetch(API+"/chat/completions", {
+    method:"POST",
+    headers:{"Authorization":"Bearer "+key(),"Content-Type":"application/json"},
+    body: JSON.stringify({ model: $("model").value, temperature: temperature, messages:[{role:"system",content:system},{role:"user",content:user}] })
+  });
+  if(!r.ok) throw await apiError(r);
+  const j = await r.json();
+  const txt = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
+  if(!String(txt).trim()) throw new Error("Le modèle a renvoyé une réponse vide. Réessayez.");
+  return String(txt);
+}
 async function chatJSON(system, user, temperature){
   const r = await fetch(API+"/chat/completions", {
     method:"POST",
@@ -257,7 +274,7 @@ async function chatJSON(system, user, temperature){
   const txt = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
   const a = txt.indexOf("{"), b = txt.lastIndexOf("}");
   if(a<0 || b<=a) throw new Error("Réponse inattendue du modèle. Réessayez.");
-  return JSON.parse(txt.slice(a, b+1));
+  try{ return JSON.parse(txt.slice(a, b+1)); }catch(e){ throw new Error("Réponse illisible du modèle. Réessayez."); }
 }
 async function tts(text, voiceId, speed){
   const r = await fetch(API+"/tts", {
@@ -380,43 +397,54 @@ function styleBlock(){
 }
 $("dur").oninput = () => { $("durOut").textContent = $("dur").value+" s"; store.set("dur", $("dur").value); };
 $("btnIdeas").onclick = async () => {
-  $("btnIdeas").disabled = true; setStatus("stText", "Recherche d'idées…");
+  $("btnIdeas").disabled = true; const done = busy("stText", "Recherche d'idées…");
   try{
-    const j = await chatJSON(
-      "You invent themes for short spoken-word vocal passages used in electronic / techno / house music tracks. Reply with JSON only.",
-      styleBlock()+"\n\nPropose 6 varied, striking themes that would suit such a spoken passage. For each, give a short theme title in French (2 to 5 words) and a one-sentence pitch in French explaining the angle. Reply exactly as: {\"ideas\":[{\"theme\":\"…\",\"pitch\":\"…\"}]}",
+    const out = await chatText(
+      "You invent themes for short spoken-word vocal passages used in electronic / techno / house music tracks.",
+      styleBlock()+"\n\nPropose 6 varied, striking themes that would suit such a spoken passage. Write exactly 6 lines and nothing else. Each line: a short theme title in French (2 to 5 words), then the character | , then a one-sentence pitch in French explaining the angle. No numbering, no bullets, no quotes.",
       1.0);
+    const list = out.split(/\r?\n/).map(l => l.replace(/^[\s\-*•\d.)]+/, "").trim()).filter(l => l.includes("|")).map(l => { const i = l.indexOf("|"); return {theme:l.slice(0,i).trim().replace(/^["«]|["»]$/g,""), pitch:l.slice(i+1).trim()}; }).filter(x => x.theme);
+    if(!list.length) throw new Error("Le modèle n'a pas proposé d'idées lisibles. Réessayez.");
     const box = $("ideas"); box.innerHTML = "";
-    (j.ideas||[]).slice(0,8).forEach(it => {
+    list.slice(0,8).forEach(it => {
       const b = document.createElement("button"); b.className = "idea";
       const t = document.createElement("b"); t.textContent = it.theme; const p = document.createElement("small"); p.textContent = it.pitch;
       b.append(t, p);
-      b.onclick = () => { $("theme").value = it.theme + " — " + it.pitch; $("btnWrite").click(); };
+      b.onclick = () => { $("theme").value = it.pitch ? it.theme + " — " + it.pitch : it.theme; writeText(); };
       box.appendChild(b);
     });
-    setStatus("stText", "Cliquez sur une idée pour faire écrire le texte.", "ok");
-  }catch(e){ setStatus("stText", e.message, "err"); }
+    done(); setStatus("stText", "Cliquez sur une idée : le texte s'écrit tout seul.", "ok");
+  }catch(e){ done(); setStatus("stText", e.message, "err"); }
   $("btnIdeas").disabled = false;
 };
-$("btnWrite").onclick = async () => {
+let writing = false;
+async function writeText(){
   const theme = $("theme").value.trim();
   if(!theme){ setStatus("stText", "Tapez un thème ou cliquez sur « Proposer des idées ».", "warn"); return; }
+  if(writing){ setStatus("stText", "Un texte est déjà en cours d'écriture, patientez quelques secondes.", "warn"); return; }
   const secs = Number($("dur").value), words = Math.max(10, Math.round(secs*2.3));
-  $("btnWrite").disabled = true; setStatus("stText", "Écriture du texte…");
+  writing = true; $("btnWrite").disabled = true; const done = busy("stText", "Écriture du texte…");
   try{
     const tagRule = $("tags").checked
       ? "You may insert a few inline delivery tags to make it sound human: [pause], [long-pause], [breath], [sigh]. Use them sparingly (roughly one every two sentences) and no other tags."
       : "Do not insert any tags or stage directions.";
-    const j = await chatJSON(
-      "You write original spoken-word texts in English, meant to be read by a single voice and placed over an electronic music track. They must sound like natural speech, not like poetry or advertising: no rhymes, no hashtags, no emojis, no title, no quotation marks. Never copy existing lyrics, quotes or interviews. Reply with JSON only.",
-      styleBlock()+"\n\nTHEME (may be given in French): "+theme+"\nTONE: "+$("tone").value+"\nLENGTH: about "+words+" words (it must take roughly "+secs+" seconds to say at a natural pace; never more than "+Math.round(words*1.1)+" words).\n"+tagRule+"\n\nReply exactly as: {\"text\":\"the English text\",\"fr\":\"a faithful French translation, without tags\"}",
+    const out = await chatText(
+      "You write original spoken-word texts in English, meant to be read by a single voice and placed over an electronic music track. They must sound like natural speech, not like poetry or advertising: no rhymes, no hashtags, no emojis, no title, no quotation marks. Never copy existing lyrics, quotes or interviews.",
+      styleBlock()+"\n\nTHEME (may be given in French): "+theme+"\nTONE: "+$("tone").value+"\nLENGTH: about "+words+" words (it must take roughly "+secs+" seconds to say at a natural pace; never more than "+Math.round(words*1.1)+" words).\n"+tagRule+"\n\nReply in exactly this layout and nothing else:\nTEXT:\n(the English text)\nFR:\n(a faithful French translation, without tags)",
       0.95);
-    $("text").value = (j.text||"").trim(); updateTextMeta();
-    if(j.fr){ $("textFr").textContent = "Traduction : "+j.fr; $("textFr").classList.remove("hidden"); }
-    setStatus("stText", "Texte prêt. Corrigez-le si besoin, puis passez à la voix.", "ok");
-  }catch(e){ setStatus("stText", e.message, "err"); }
-  $("btnWrite").disabled = false;
-};
+    let en = out, fr = "";
+    const m = /TEXT:\s*([\s\S]*?)\n\s*FR:\s*([\s\S]*)$/i.exec(out);
+    if(m){ en = m[1]; fr = m[2]; } else { en = out.replace(/^\s*TEXT:\s*/i, ""); }
+    const clean = x => x.trim().replace(/^```[a-z]*\s*|\s*```$/g, "").replace(/^["“(]+|["”)]+$/g, "").trim();
+    en = clean(en); fr = clean(fr);
+    if(!en) throw new Error("Le modèle a renvoyé un texte vide. Réessayez.");
+    $("text").value = en; updateTextMeta();
+    if(fr){ $("textFr").textContent = "Traduction : "+fr; $("textFr").classList.remove("hidden"); } else { $("textFr").classList.add("hidden"); }
+    done(); setStatus("stText", "Texte prêt. Corrigez-le si besoin, puis passez à la voix.", "ok");
+  }catch(e){ done(); setStatus("stText", e.message, "err"); }
+  writing = false; $("btnWrite").disabled = false;
+}
+$("btnWrite").onclick = writeText;
 function spokenWords(){ return $("text").value.replace(/\[[^\]]*\]|<[^>]*>/g," ").trim().split(/\s+/).filter(Boolean).length; }
 function updateTextMeta(){
   const w = spokenWords(), est = w/2.3;
@@ -759,7 +787,7 @@ document.querySelectorAll("#exTabs button").forEach(b => b.onclick = () => {
   $("exArtistPane").classList.toggle("hidden", b.dataset.m!=="artist");
   setStatus("stEx", "");
 });
-function pickJSON(txt){ const a = txt.indexOf("{"), b = txt.lastIndexOf("}"); if(a<0 || b<=a) throw new Error("Réponse inattendue du modèle. Réessayez."); return JSON.parse(txt.slice(a, b+1)); }
+function pickJSON(txt){ const a = txt.indexOf("{"), b = txt.lastIndexOf("}"); if(a<0 || b<=a) throw new Error("Réponse inattendue du modèle. Réessayez."); try{ return JSON.parse(txt.slice(a, b+1)); }catch(e){ throw new Error("Réponse illisible du modèle. Réessayez."); } }
 async function askWithSearch(system, user){
   // Essaie d'abord avec la recherche web du service ; sinon, sans recherche.
   try{
