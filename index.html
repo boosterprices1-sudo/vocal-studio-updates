@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vocal Studio</title>
+<meta name="vs-version" content="1.1.0">
+<style>
+:root{
+  --bg:#111315; --panel:#1a1d21; --panel2:#22262b; --line:#31363d; --txt:#eceef0; --mut:#98a1ab;
+  --acc:#c8f04a; --acc-ink:#15190a; --warn:#ffb454; --err:#ff6b6b; --ok:#7be0a0;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Segoe UI,Arial,sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:18px 28px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(17,19,21,.94);backdrop-filter:blur(8px);z-index:5}
+header h1{font-size:20px;margin:0;letter-spacing:.14em;text-transform:uppercase;font-weight:800}
+header h1 span{color:var(--acc)}
+header .sub{color:var(--mut);font-size:13px;flex:1}
+main{max-width:1060px;margin:0 auto;padding:24px 28px 80px;display:grid;gap:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+.card h2{margin:0 0 4px;font-size:16px;display:flex;align-items:center;gap:10px}
+.num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--acc);color:var(--acc-ink);font-weight:800;font-size:13px;flex:none}
+.hint{color:var(--mut);font-size:13px;margin:0 0 14px}
+label{display:block;font-size:12px;color:var(--mut);margin:0 0 5px;text-transform:uppercase;letter-spacing:.06em}
+input[type=text],input[type=password],input[type=number],select,textarea{
+  width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:9px;padding:10px 12px;font:inherit}
+textarea{min-height:130px;resize:vertical;line-height:1.55}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+.row>.f{flex:1;min-width:180px}
+.row>.s{flex:none;width:130px}
+button{font:inherit;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);padding:10px 16px;cursor:pointer;font-weight:600}
+button:hover{border-color:#566}
+button.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+button.pri:hover{filter:brightness(1.07)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.small{padding:6px 10px;font-size:13px}
+.status{font-size:13px;color:var(--mut);margin-top:10px;min-height:20px}
+.status.err{color:var(--err)} .status.ok{color:var(--ok)} .status.warn{color:var(--warn)}
+.ideas{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:12px}
+.idea{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;text-align:left;font-weight:400}
+.idea b{display:block;color:var(--acc);font-size:14px}
+.idea small{color:var(--mut)}
+.voices{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:8px;max-height:330px;overflow:auto;padding:2px}
+.voice{display:flex;gap:8px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer}
+.voice.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.voice .n{font-weight:700;text-transform:capitalize}
+.voice .d{font-size:12px;color:var(--mut);line-height:1.3}
+.voice .t{flex:1;min-width:0}
+.voice button{flex:none}
+.star{background:none;border:none;padding:2px 4px;font-size:16px;color:#566;cursor:pointer}
+.star.on{color:var(--acc)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.presets button.on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.sliders{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px 26px}
+.sl{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center}
+.sl label{margin:0;text-transform:none;letter-spacing:0;font-size:13px;color:var(--txt)}
+.sl output{font-size:12px;color:var(--acc);font-variant-numeric:tabular-nums}
+.sl input[type=range]{grid-column:1/3;width:100%;accent-color:var(--acc)}
+.group{grid-column:1/-1;font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.1em;border-top:1px solid var(--line);padding-top:10px;margin-top:2px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.meta{font-size:13px;color:var(--mut)}
+.takes{display:grid;gap:8px}
+.take{display:flex;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.take .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.take small{color:var(--mut)}
+details{margin-top:10px} summary{cursor:pointer;color:var(--mut);font-size:13px}
+.fr{background:var(--panel2);border-left:3px solid var(--acc);padding:8px 12px;border-radius:0 8px 8px 0;color:var(--mut);font-size:13px;margin-top:10px;white-space:pre-wrap}
+.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--txt);text-transform:none;letter-spacing:0;margin:0}
+.chk input{accent-color:var(--acc);width:16px;height:16px}
+canvas{width:100%;height:70px;background:var(--panel2);border-radius:9px;border:1px solid var(--line);margin-top:14px;display:block}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button.on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.chars{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:8px;margin-bottom:6px}
+.char{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;cursor:pointer;text-align:left;font-weight:400}
+.char.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.char b{display:block;font-size:14px} .char small{color:var(--mut);font-size:12px;line-height:1.3;display:block}
+.subh{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.1em;margin:14px 0 8px}
+.hidden{display:none!important}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Vocal <span>Studio</span></h1>
+  <div class="sub">Textes et voix parlées pour vos morceaux — sortie en WAV</div>
+  <span class="meta" id="stUpdate"></span>
+  <button id="btnUpdate" class="small hidden">⟳ Mettre à jour</button>
+  <button id="btnSettings" class="small">⚙ Réglages</button>
+</header>
+
+<main>
+
+<section class="card" id="settings">
+  <h2>Réglages</h2>
+  <p class="hint">Collez votre clé xAI (console.x.ai). Elle reste enregistrée uniquement dans ce navigateur, sur cet ordinateur.</p>
+  <div class="row">
+    <div class="f"><label for="apiKey">Clé xAI</label><input type="password" id="apiKey" placeholder="xai-…" autocomplete="off"></div>
+    <div class="f"><label for="model">Modèle qui écrit les textes</label><select id="model"><option value="grok-4.7">grok-4.7</option></select></div>
+    <button id="btnTestKey" class="pri">Enregistrer et tester</button>
+  </div>
+  <div class="status" id="stSettings"></div>
+</section>
+
+<section class="card">
+  <h2><span class="num">1</span> Exemple à imiter <small style="color:var(--mut);font-weight:400">(facultatif)</small></h2>
+  <p class="hint">Donnez un modèle de trois façons : un fichier audio, un lien web, ou simplement un nom d'artiste et de morceau. Le logiciel s'en sert pour le style ; il n'en recopie jamais les phrases ni la voix exacte.</p>
+  <div class="tabs" id="exTabs">
+    <button data-m="file" class="on">Fichier audio</button>
+    <button data-m="link">Lien web</button>
+    <button data-m="artist">Artiste / morceau</button>
+  </div>
+  <div id="exFilePane" class="row">
+    <div class="f"><label for="exFile">Fichier audio (mp3, wav…)</label><input type="file" id="exFile" accept="audio/*,.mp3,.wav,.m4a,.aiff,.flac"></div>
+    <div class="s"><label for="exStart">Début (min:sec)</label><input type="text" id="exStart" value="2:00"></div>
+    <div class="s"><label for="exLen">Durée écoutée (s)</label><input type="number" id="exLen" value="30" min="5" max="90"></div>
+    <button id="btnListen">Écouter l'exemple</button>
+  </div>
+  <div id="exLinkPane" class="row hidden">
+    <div class="f"><label for="exUrl">Adresse web du morceau (YouTube, Beatport, SoundCloud, Spotify…)</label><input type="text" id="exUrl" placeholder="https://…"></div>
+    <button id="btnLink">Analyser ce lien</button>
+  </div>
+  <div id="exArtistPane" class="row hidden">
+    <div class="f"><label for="exArtist">Artiste</label><input type="text" id="exArtist" placeholder="ex. Green Velvet"></div>
+    <div class="f"><label for="exTrack">Morceau (facultatif)</label><input type="text" id="exTrack" placeholder="ex. Flash"></div>
+    <button id="btnArtist">Trouver ce style</button>
+  </div>
+  <div class="status" id="stEx"></div>
+  <div style="margin-top:10px">
+    <label for="exText">Modèle de style (ce que dit l'exemple, ou la fiche de style trouvée — vous pouvez la corriger)</label>
+    <textarea id="exText" style="min-height:70px" placeholder="Vide = style « réflexion d'interview » par défaut"></textarea>
+  </div>
+</section>
+
+<section class="card">
+  <h2><span class="num">2</span> Le texte</h2>
+  <p class="hint">Tapez un thème, ou laissez le logiciel proposer des idées. Le texte est écrit en anglais ; vous pouvez le corriger à la main avant de créer la voix.</p>
+  <div class="row">
+    <div class="f"><label for="theme">Thème</label><input type="text" id="theme" placeholder="ex. la nuit, la mode, l'argent, la solitude dans la foule…"></div>
+    <button id="btnIdeas">💡 Proposer des idées</button>
+  </div>
+  <div class="ideas" id="ideas"></div>
+  <div class="row" style="margin-top:14px">
+    <div class="f"><label for="tone">Ton</label>
+      <select id="tone">
+        <option value="a calm, thoughtful interview answer, as if a designer or artist were speaking off the cuff to a journalist">Interview posée</option>
+        <option value="an intimate, almost whispered confession spoken close to the microphone">Confidence</option>
+        <option value="a cold, assertive manifesto made of short, punchy statements">Manifeste</option>
+        <option value="a dark, hypnotic late-night narration with slow rhythm">Narration sombre</option>
+        <option value="a dry, ironic, slightly arrogant commentary">Ironique</option>
+        <option value="a warm, nostalgic memory told like a story">Souvenir</option>
+      </select></div>
+    <div class="f sl" style="align-self:center">
+      <label for="dur">Durée visée</label><output id="durOut">20 s</output>
+      <input type="range" id="dur" min="5" max="60" step="1" value="20">
+    </div>
+    <label class="chk" style="padding-bottom:10px"><input type="checkbox" id="tags" checked> Pauses et respirations</label>
+    <button id="btnWrite" class="pri">✍ Écrire le texte</button>
+  </div>
+  <div class="status" id="stText"></div>
+  <div style="margin-top:8px">
+    <label for="text">Texte dit par la voix (anglais)</label>
+    <textarea id="text" placeholder="Le texte apparaîtra ici. Vous pouvez aussi écrire le vôtre."></textarea>
+    <div class="meta" id="textMeta"></div>
+    <div class="fr hidden" id="textFr"></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2><span class="num">3</span> La voix</h2>
+  <p class="hint">Choisissez un personnage tout prêt (sombre, techno, underground) ou une voix dans la liste. ▶ fait entendre un essai, ★ garde vos préférées en tête.</p>
+  <div class="subh">Personnages tout prêts (voix + débit + effets)</div>
+  <div class="tabs" id="charTabs"></div>
+  <div class="chars" id="chars"></div>
+  <div class="subh">Toutes les voix</div>
+  <div class="voices" id="voices"></div>
+  <div class="row" style="margin-top:14px">
+    <div class="f sl">
+      <label for="speed">Débit de parole</label><output id="speedOut">normal</output>
+      <input type="range" id="speed" min="0.7" max="1.5" step="0.05" value="1">
+    </div>
+    <button id="btnSpeak" class="pri">🎙 Créer la voix</button>
+  </div>
+  <div class="status" id="stVoice"></div>
+</section>
+
+<section class="card">
+  <h2><span class="num">4</span> Effets et export WAV</h2>
+  <p class="hint">Indiquez le tempo de votre projet (Cubase ou autre) : l'écho et la durée du fichier s'y calent. Choisissez un effet tout prêt, puis ajustez si vous voulez. « Écouter » joue le résultat, « Télécharger » enregistre le fichier WAV (48 kHz, 24 bits).</p>
+  <div class="row" style="margin-bottom:16px">
+    <div class="s" style="width:170px"><label for="bpm">Tempo du projet (BPM)</label><input type="number" id="bpm" min="60" max="200" step="0.1" value="128"></div>
+    <label class="chk" style="padding-bottom:10px"><input type="checkbox" id="snap" checked> Caler la durée du fichier sur des mesures entières</label>
+  </div>
+  <div class="presets" id="presets"></div>
+  <div class="sliders" id="sliders"></div>
+  <canvas id="wave" width="1000" height="70"></canvas>
+  <div class="bar">
+    <button id="btnPlay" disabled>▶ Écouter</button>
+    <button id="btnStop" disabled>■ Stop</button>
+    <button id="btnPlayDry" disabled>▶ Sans effet</button>
+    <button id="btnDl" class="pri" disabled>⬇ Télécharger le WAV</button>
+    <label class="chk"><input type="checkbox" id="norm" checked> Volume au maximum sans saturer</label>
+    <span class="meta" id="fxMeta"></span>
+  </div>
+  <div class="status" id="stFx"></div>
+</section>
+
+<section class="card">
+  <h2>Voix créées pendant cette séance</h2>
+  <p class="hint">Cliquez sur une voix pour la reprendre à l'étape 4. La liste se vide quand vous fermez la page : téléchargez ce que vous voulez garder.</p>
+  <div class="takes" id="takes"><div class="meta">Aucune voix pour l'instant.</div></div>
+</section>
+
+</main>
+
+<script>
+"use strict";
+const API = "https://api.x.ai/v1";
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem("vs_"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem("vs_"+k, JSON.stringify(v)); }catch(e){} }
+};
+function setStatus(id, msg, cls){ const el=$(id); el.textContent = msg||""; el.className = "status"+(cls?" "+cls:""); }
+function fmtDur(s){ return s<60 ? s.toFixed(1).replace(".",",")+" s" : Math.floor(s/60)+" min "+Math.round(s%60)+" s"; }
+
+/* ---------- Voix connues (description en clair) ---------- */
+const VOICE_DESC = {
+  eve:"énergique, enjouée, accent britannique", ara:"chaleureuse, amicale", leo:"autoritaire, forte, accent britannique",
+  rex:"assurée, claire", sal:"douce, équilibrée", carina:"douce, apaisante", zagan:"puissante, dramatique",
+  helix:"audacieuse, dynamique", orion:"riche, cinéma", luna:"délicate, patiente", iris:"amicale, vive",
+  altair:"élégante, raffinée", zenith:"nette, concentrée", perseus:"forte, sûre d'elle", helios:"vive, énergique",
+  lux:"posée, calme", kepler:"inventive, moderne", rigel:"précise, accent australien", cosmo:"lumineuse, curieuse",
+  celeste:"rassurante, bienveillante", ursa:"amicale, chaleureuse", sirius:"vive d'esprit, joueuse",
+  lumen:"chaleureuse, articulée", castor:"charismatique, détendue", naksh:"réfléchie, accent indien",
+  atlas:"sûre d'elle, imposante", aurora:"sereine, stable", liora:"calme, lumineuse"
+};
+let voices = Object.keys(VOICE_DESC).map(id => ({id, name:id}));
+let favs = store.get("favs", []);
+let selVoice = store.get("voice", "orion");
+
+/* ---------- Appels xAI ---------- */
+function key(){ const k = $("apiKey").value.trim(); if(!k) throw new Error("Collez d'abord votre clé xAI dans les Réglages."); return k; }
+async function apiError(r){
+  let t = ""; try{ t = await r.text(); }catch(e){}
+  let m = t; try{ const j = JSON.parse(t); m = j.error && j.error.message ? j.error.message : (j.error || j.code || t); }catch(e){}
+  if(r.status===401 || r.status===403 || /api key/i.test(String(m))) return new Error("La clé xAI est refusée (vérifiez-la dans les Réglages). Détail : "+String(m).slice(0,200));
+  if(r.status===429) return new Error("Trop de demandes ou crédit xAI épuisé. Détail : "+String(m).slice(0,200));
+  return new Error("Erreur du service xAI ("+r.status+") : "+String(m).slice(0,300));
+}
+async function chatJSON(system, user, temperature){
+  const r = await fetch(API+"/chat/completions", {
+    method:"POST",
+    headers:{"Authorization":"Bearer "+key(),"Content-Type":"application/json"},
+    body: JSON.stringify({ model: $("model").value, temperature: temperature, messages:[{role:"system",content:system},{role:"user",content:user}] })
+  });
+  if(!r.ok) throw await apiError(r);
+  const j = await r.json();
+  const txt = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
+  const a = txt.indexOf("{"), b = txt.lastIndexOf("}");
+  if(a<0 || b<=a) throw new Error("Réponse inattendue du modèle. Réessayez.");
+  return JSON.parse(txt.slice(a, b+1));
+}
+async function tts(text, voiceId, speed){
+  const r = await fetch(API+"/tts", {
+    method:"POST",
+    headers:{"Authorization":"Bearer "+key(),"Content-Type":"application/json"},
+    body: JSON.stringify({ text:text, voice_id:voiceId, language:"en", speed:speed, output_format:{codec:"wav", sample_rate:48000} })
+  });
+  if(!r.ok) throw await apiError(r);
+  return await r.arrayBuffer();
+}
+
+/* ---------- Audio ---------- */
+let actx = null;
+function ctx(){ if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==="suspended") actx.resume(); return actx; }
+function decode(ab){ return new Promise((res, rej) => { const p = ctx().decodeAudioData(ab.slice(0), res, rej); if(p && p.catch) p.catch(rej); }); }
+let playing = null;
+function stopPlay(){ if(playing){ try{ playing.onended=null; playing.stop(); }catch(e){} playing=null; } $("btnStop").disabled = true; }
+function playBuffer(buf){
+  stopPlay(); const s = ctx().createBufferSource(); s.buffer = buf; s.connect(ctx().destination); s.start();
+  playing = s; $("btnStop").disabled = false; s.onended = () => { if(playing===s){ playing=null; $("btnStop").disabled=true; } };
+}
+function encodeWav(buf, bits, tempo){
+  const ch = buf.numberOfChannels, n = buf.length, bps = bits/8, block = ch*bps;
+  const extra = tempo ? 32 : 0;
+  const out = new DataView(new ArrayBuffer(44 + n*block + extra));
+  const W = (o,s) => { for(let i=0;i<s.length;i++) out.setUint8(o+i, s.charCodeAt(i)); };
+  W(0,"RIFF"); out.setUint32(4, 36+n*block+extra, true); W(8,"WAVE"); W(12,"fmt "); out.setUint32(16,16,true);
+  out.setUint16(20,1,true); out.setUint16(22,ch,true); out.setUint32(24,buf.sampleRate,true);
+  out.setUint32(28,buf.sampleRate*block,true); out.setUint16(32,block,true); out.setUint16(34,bits,true);
+  W(36,"data"); out.setUint32(40,n*block,true);
+  const data = []; for(let c=0;c<ch;c++) data.push(buf.getChannelData(c));
+  let o = 44;
+  for(let i=0;i<n;i++) for(let c=0;c<ch;c++){
+    let v = Math.max(-1, Math.min(1, data[c][i]));
+    if(bits===16){ out.setInt16(o, v<0 ? v*0x8000 : v*0x7FFF, true); o+=2; }
+    else { let x = Math.round(v<0 ? v*0x800000 : v*0x7FFFFF); out.setUint8(o, x & 255); out.setUint8(o+1, (x>>8) & 255); out.setUint8(o+2, (x>>16) & 255); o+=3; }
+  }
+  if(tempo){
+    W(o,"acid"); out.setUint32(o+4,24,true); out.setUint32(o+8, tempo.snapped ? 0 : 1, true);
+    out.setUint16(o+12,60,true); out.setUint16(o+14,0x8000,true); out.setFloat32(o+16,0,true);
+    out.setUint32(o+20, tempo.beats, true); out.setUint16(o+24,4,true); out.setUint16(o+26,4,true); out.setFloat32(o+28, tempo.bpm, true);
+  }
+  return new Blob([out.buffer], {type:"audio/wav"});
+}
+function download(blob, name){
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function slug(s){ return (s||"voix").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,40) || "voix"; }
+
+/* ---------- Réglages ---------- */
+async function loadModels(){
+  try{
+    const r = await fetch(API+"/models", {headers:{"Authorization":"Bearer "+key()}});
+    if(!r.ok) throw await apiError(r);
+    const j = await r.json();
+    const ids = (j.data||[]).map(m => m.id).filter(id => !/image|imagine|video|voice|tts|stt|transcribe|embed/i.test(id));
+    if(ids.length){
+      const want = store.get("model", "");
+      $("model").innerHTML = ids.map(id => "<option>"+id+"</option>").join("");
+      const pick = ids.includes(want) ? want : (ids.includes("grok-4.7") ? "grok-4.7" : ids[0]);
+      $("model").value = pick; store.set("model", pick);
+    }
+    return true;
+  }catch(e){ setStatus("stSettings", e.message, "err"); return false; }
+}
+async function loadVoices(){
+  try{
+    const r = await fetch(API+"/tts/voices", {headers:{"Authorization":"Bearer "+key()}});
+    if(!r.ok) return;
+    const j = await r.json();
+    const list = (j.voices||[]).map(v => ({id:String(v.voice_id||v.id||"").toLowerCase(), name:v.name||v.voice_id})).filter(v => v.id);
+    if(list.length){ voices = list; renderVoices(); }
+  }catch(e){}
+}
+$("btnSettings").onclick = () => $("settings").classList.toggle("hidden");
+$("btnTestKey").onclick = async () => {
+  store.set("key", $("apiKey").value.trim());
+  setStatus("stSettings", "Vérification de la clé…");
+  if(await loadModels()){ await loadVoices(); setStatus("stSettings", "Clé acceptée. Vous pouvez replier les Réglages.", "ok"); }
+};
+$("model").onchange = () => store.set("model", $("model").value);
+
+/* ---------- 1. Exemple ---------- */
+function parseTime(s){ s = String(s).trim(); if(s.includes(":")){ const p = s.split(":").map(Number); return (p[0]||0)*60 + (p[1]||0); } return Number(s)||0; }
+$("btnListen").onclick = async () => {
+  const f = $("exFile").files[0];
+  if(!f){ setStatus("stEx", "Choisissez d'abord un fichier audio.", "warn"); return; }
+  $("btnListen").disabled = true;
+  try{
+    key();
+    setStatus("stEx", "Lecture du fichier…");
+    const buf = await decode(await f.arrayBuffer());
+    const start = Math.min(parseTime($("exStart").value), Math.max(0, buf.duration-1));
+    const len = Math.min(Math.max(5, Number($("exLen").value)||30), 90, buf.duration-start);
+    const sr = 16000, off = new OfflineAudioContext(1, Math.ceil(len*sr), sr);
+    const s = off.createBufferSource(); s.buffer = buf; s.connect(off.destination); s.start(0, start, len);
+    const cut = await off.startRendering();
+    setStatus("stEx", "Écoute du passage par le service xAI…");
+    const fd = new FormData();
+    fd.append("model", "grok-voice-transcribe-2.0");
+    fd.append("file", encodeWav(cut, 16), "exemple.wav");
+    const r = await fetch(API+"/stt", {method:"POST", headers:{"Authorization":"Bearer "+key()}, body:fd});
+    if(!r.ok) throw await apiError(r);
+    const j = await r.json();
+    const t = (j.text||"").trim();
+    if(!t){ setStatus("stEx", "Aucune parole reconnue dans ce passage. Essayez un autre moment du fichier, ou collez le texte à la main.", "warn"); }
+    else { $("exText").value = t; store.set("exText", t); setStatus("stEx", "Exemple compris. Il servira de modèle de style à l'étape 2.", "ok"); }
+  }catch(e){ setStatus("stEx", e.message || "Impossible de lire ce fichier audio.", "err"); }
+  $("btnListen").disabled = false;
+};
+$("exText").onchange = () => store.set("exText", $("exText").value);
+
+/* ---------- 2. Texte ---------- */
+function styleBlock(){
+  const ex = $("exText").value.trim();
+  return ex
+    ? "STYLE REFERENCE (either the transcript of a spoken passage the user likes, or a written description, possibly in French, of the vocal style of a track). Study the register, rhythm, sentence length, point of view and the kind of idea it points to. Write something in the same spirit, but entirely original: never reuse sentences, distinctive phrases, hooks or exact subject wording from the reference or from any existing song.\n<<<\n"+ex.slice(0,2500)+"\n>>>"
+    : "STYLE REFERENCE: none provided. Default to the feel of a short spoken reflection lifted from an interview, the kind of vocal sample used in electronic music tracks.";
+}
+$("dur").oninput = () => { $("durOut").textContent = $("dur").value+" s"; store.set("dur", $("dur").value); };
+$("btnIdeas").onclick = async () => {
+  $("btnIdeas").disabled = true; setStatus("stText", "Recherche d'idées…");
+  try{
+    const j = await chatJSON(
+      "You invent themes for short spoken-word vocal passages used in electronic / techno / house music tracks. Reply with JSON only.",
+      styleBlock()+"\n\nPropose 6 varied, striking themes that would suit such a spoken passage. For each, give a short theme title in French (2 to 5 words) and a one-sentence pitch in French explaining the angle. Reply exactly as: {\"ideas\":[{\"theme\":\"…\",\"pitch\":\"…\"}]}",
+      1.0);
+    const box = $("ideas"); box.innerHTML = "";
+    (j.ideas||[]).slice(0,8).forEach(it => {
+      const b = document.createElement("button"); b.className = "idea";
+      const t = document.createElement("b"); t.textContent = it.theme; const p = document.createElement("small"); p.textContent = it.pitch;
+      b.append(t, p);
+      b.onclick = () => { $("theme").value = it.theme + " — " + it.pitch; $("btnWrite").click(); };
+      box.appendChild(b);
+    });
+    setStatus("stText", "Cliquez sur une idée pour faire écrire le texte.", "ok");
+  }catch(e){ setStatus("stText", e.message, "err"); }
+  $("btnIdeas").disabled = false;
+};
+$("btnWrite").onclick = async () => {
+  const theme = $("theme").value.trim();
+  if(!theme){ setStatus("stText", "Tapez un thème ou cliquez sur « Proposer des idées ».", "warn"); return; }
+  const secs = Number($("dur").value), words = Math.max(10, Math.round(secs*2.3));
+  $("btnWrite").disabled = true; setStatus("stText", "Écriture du texte…");
+  try{
+    const tagRule = $("tags").checked
+      ? "You may insert a few inline delivery tags to make it sound human: [pause], [long-pause], [breath], [sigh]. Use them sparingly (roughly one every two sentences) and no other tags."
+      : "Do not insert any tags or stage directions.";
+    const j = await chatJSON(
+      "You write original spoken-word texts in English, meant to be read by a single voice and placed over an electronic music track. They must sound like natural speech, not like poetry or advertising: no rhymes, no hashtags, no emojis, no title, no quotation marks. Never copy existing lyrics, quotes or interviews. Reply with JSON only.",
+      styleBlock()+"\n\nTHEME (may be given in French): "+theme+"\nTONE: "+$("tone").value+"\nLENGTH: about "+words+" words (it must take roughly "+secs+" seconds to say at a natural pace; never more than "+Math.round(words*1.1)+" words).\n"+tagRule+"\n\nReply exactly as: {\"text\":\"the English text\",\"fr\":\"a faithful French translation, without tags\"}",
+      0.95);
+    $("text").value = (j.text||"").trim(); updateTextMeta();
+    if(j.fr){ $("textFr").textContent = "Traduction : "+j.fr; $("textFr").classList.remove("hidden"); }
+    setStatus("stText", "Texte prêt. Corrigez-le si besoin, puis passez à la voix.", "ok");
+  }catch(e){ setStatus("stText", e.message, "err"); }
+  $("btnWrite").disabled = false;
+};
+function spokenWords(){ return $("text").value.replace(/\[[^\]]*\]|<[^>]*>/g," ").trim().split(/\s+/).filter(Boolean).length; }
+function updateTextMeta(){
+  const w = spokenWords(), est = w/2.3;
+  $("textMeta").textContent = w ? w+" mots — environ "+Math.round(est)+" s à débit normal" + (est>62 ? " (plus d'une minute : raccourcissez le texte)" : "") : "";
+}
+$("text").oninput = () => { updateTextMeta(); $("textFr").classList.add("hidden"); };
+
+/* ---------- 3. Voix ---------- */
+const previewCache = {};
+function renderVoices(){
+  const box = $("voices"); box.innerHTML = "";
+  const sorted = voices.slice().sort((a,b) => (favs.includes(b.id)-favs.includes(a.id)) || a.id.localeCompare(b.id));
+  if(!sorted.some(v => v.id===selVoice)) selVoice = sorted[0].id;
+  sorted.forEach(v => {
+    const d = document.createElement("div"); d.className = "voice"+(v.id===selVoice?" sel":"");
+    const star = document.createElement("button"); star.className = "star"+(favs.includes(v.id)?" on":""); star.textContent = "★"; star.title = "Préférée";
+    star.onclick = e => { e.stopPropagation(); favs = favs.includes(v.id) ? favs.filter(x => x!==v.id) : favs.concat(v.id); store.set("favs", favs); renderVoices(); };
+    const t = document.createElement("div"); t.className = "t";
+    const n = document.createElement("div"); n.className = "n"; n.textContent = v.name || v.id;
+    const ds = document.createElement("div"); ds.className = "d"; ds.textContent = VOICE_DESC[v.id] || "";
+    t.append(n, ds);
+    const p = document.createElement("button"); p.className = "small"; p.textContent = "▶"; p.title = "Écouter un essai";
+    p.onclick = async e => {
+      e.stopPropagation(); p.disabled = true; p.textContent = "…";
+      try{
+        if(!previewCache[v.id]) previewCache[v.id] = await decode(await tts("Usually, the things we chase the hardest are the ones that end up wearing us down. [pause] Funny, isn't it?", v.id, 1));
+        playBuffer(previewCache[v.id]); setStatus("stVoice", "");
+      }catch(err){ setStatus("stVoice", err.message, "err"); }
+      p.disabled = false; p.textContent = "▶";
+    };
+    d.append(star, t, p);
+    d.onclick = () => { selVoice = v.id; store.set("voice", v.id); selChar = null; delivery = []; store.set("char", null); renderChars(); renderVoices(); };
+    box.appendChild(d);
+  });
+}
+$("speed").oninput = () => { const v = Number($("speed").value); $("speedOut").textContent = v===1 ? "normal" : (v<1 ? "plus lent ×" : "plus rapide ×")+v.toFixed(2).replace(".",","); };
+
+let current = null;   // {buf, name, theme, voice}
+const takes = [];
+$("btnSpeak").onclick = async () => {
+  const text = $("text").value.trim();
+  if(!text){ setStatus("stVoice", "Il faut d'abord un texte (étape 2).", "warn"); return; }
+  $("btnSpeak").disabled = true; setStatus("stVoice", "Création de la voix « "+selVoice+" »…");
+  try{
+    const buf = await decode(await tts(wrapDelivery(text), selVoice, Number($("speed").value)));
+    const d = new Date(), hh = String(d.getHours()).padStart(2,"0")+"h"+String(d.getMinutes()).padStart(2,"0");
+    const theme = $("theme").value.split(" — ")[0].trim();
+    const ch = CHARS.find(c => c.id===selChar);
+    const take = { buf:buf, voice:selVoice, theme:theme, name: slug(theme)+"_"+(ch ? slug(ch.n) : selVoice)+"_"+hh, text:text };
+    takes.unshift(take); renderTakes(); setCurrent(take);
+    let msg = "Voix créée : "+fmtDur(buf.duration)+".", cls = "ok";
+    if(buf.duration > 61){ msg += " C'est plus d'une minute : raccourcissez le texte ou accélérez le débit, puis recréez la voix."; cls = "warn"; }
+    setStatus("stVoice", msg, cls);
+    playFx();
+  }catch(e){ setStatus("stVoice", e.message, "err"); }
+  $("btnSpeak").disabled = false;
+};
+function setCurrent(t){
+  current = t; rendered = null;
+  ["btnPlay","btnPlayDry","btnDl"].forEach(id => $(id).disabled = false);
+  drawWave(t.buf); $("fxMeta").textContent = t.name+" — "+fmtDur(t.buf.duration);
+}
+function renderTakes(){
+  const box = $("takes"); box.innerHTML = "";
+  if(!takes.length){ const m = document.createElement("div"); m.className = "meta"; m.textContent = "Aucune voix pour l'instant."; box.appendChild(m); }
+  takes.forEach(t => {
+    const d = document.createElement("div"); d.className = "take";
+    const tx = document.createElement("div"); tx.className = "t";
+    tx.innerHTML = ""; const b = document.createElement("b"); b.textContent = t.name; const sm = document.createElement("small"); sm.textContent = "  "+fmtDur(t.buf.duration)+" — "+t.text.slice(0,90);
+    tx.append(b, sm);
+    const use = document.createElement("button"); use.className = "small"; use.textContent = "Reprendre";
+    use.onclick = () => { setCurrent(t); $("text").value = t.text; updateTextMeta(); setStatus("stFx", "Voix « "+t.name+" » chargée.", "ok"); };
+    const del = document.createElement("button"); del.className = "small"; del.textContent = "Supprimer";
+    del.onclick = () => {
+      takes.splice(takes.indexOf(t), 1);
+      if(current===t){ stopPlay(); current = null; rendered = null; drawWave(null); $("fxMeta").textContent = ""; ["btnPlay","btnPlayDry","btnDl"].forEach(id => $(id).disabled = true); }
+      renderTakes();
+    };
+    d.append(tx, use, del); box.appendChild(d);
+  });
+}
+
+/* ---------- 4. Effets ---------- */
+const FX = [
+  {g:"Caractère de la voix"},
+  {k:"pitch", l:"Plus grave ↔ plus aiguë", min:-8, max:8, step:1, d:0, f:v => v===0?"normale":(v>0?"+":"")+v},
+  {k:"sat",   l:"Saturation (grain, micro poussé)", min:0, max:100, step:1, d:0, f:v => v+" %"},
+  {k:"lofi",  l:"Lo-fi (son abîmé, numérique)", min:0, max:100, step:1, d:0, f:v => v+" %"},
+  {k:"robot", l:"Robot (son métallique)", min:0, max:100, step:1, d:0, f:v => v+" %"},
+  {g:"Couleur du son"},
+  {k:"hp",    l:"Couper les graves", min:20, max:1200, step:10, d:20, f:v => v<=20?"non":v+" Hz"},
+  {k:"lp",    l:"Couper les aigus", min:1000, max:20000, step:100, d:20000, f:v => v>=20000?"non":v+" Hz"},
+  {k:"noise", l:"Souffle de vieille bande", min:0, max:100, step:1, d:0, f:v => v+" %"},
+  {k:"crackle", l:"Craquements de vinyle", min:0, max:100, step:1, d:0, f:v => v+" %"},
+  {g:"Espace"},
+  {k:"rev",   l:"Réverbération (quantité)", min:0, max:100, step:1, d:0, f:v => v+" %"},
+  {k:"revSize", l:"Taille de la salle", min:0.3, max:6, step:0.1, d:2, f:v => v.toFixed(1).replace(".",",")+" s"},
+  {k:"echo",  l:"Écho (quantité)", min:0, max:100, step:1, d:0, f:v => v+" %"},
+  {k:"fb",    l:"Écho : nombre de répétitions", min:0, max:85, step:1, d:40, f:v => v+" %"},
+  {k:"div",   l:"Écho : rythme", min:0, max:3, step:1, d:2, f:v => ["1 temps","1/2 temps","3/4 de temps","1/4 de temps"][v]},
+  {g:"Sortie"},
+  {k:"vol",   l:"Volume", min:0, max:100, step:1, d:100, f:v => v+" %"}
+];
+const DEF = {bpm:128}; FX.forEach(x => { if(x.k) DEF[x.k] = x.d; });
+const PRESETS = {
+  "Aucun effet": {},
+  "Vieille interview": {hp:280, lp:3600, sat:30, noise:35, crackle:15, rev:8, revSize:0.6},
+  "Téléphone": {hp:420, lp:3000, sat:45, lofi:15},
+  "Radio": {hp:220, lp:4800, sat:25, noise:20},
+  "Mégaphone": {hp:520, lp:3400, sat:85, rev:10, revSize:1.2},
+  "Cassette": {hp:90, lp:7000, sat:20, noise:45, lofi:8},
+  "Vinyle": {hp:60, lp:9000, crackle:55, noise:10},
+  "Grande salle": {hp:120, rev:45, revSize:3.5},
+  "Écho club": {hp:150, echo:40, fb:50, div:2, rev:15, revSize:2.5},
+  "Voix sombre": {pitch:-4, hp:60, rev:25, revSize:3, sat:10},
+  "Voix lointaine": {hp:300, lp:2600, rev:70, revSize:4.5},
+  "Annonce d'aéroport": {hp:350, lp:4200, sat:35, echo:22, fb:25, div:1, rev:35, revSize:2.8}
+};
+let fx = Object.assign({}, DEF, store.get("fx", {}));
+let presetName = store.get("preset", "Aucun effet");
+let rendered = null;
+
+function renderFxUI(){
+  const pb = $("presets"); pb.innerHTML = "";
+  Object.keys(PRESETS).forEach(n => {
+    const b = document.createElement("button"); b.textContent = n; if(n===presetName) b.className = "on";
+    b.onclick = () => { fx = Object.assign({}, DEF, {bpm:fx.bpm, vol:fx.vol}, PRESETS[n]); presetName = n; saveFx(); renderFxUI(); if(current) playFx(); };
+    pb.appendChild(b);
+  });
+  const sb = $("sliders"); sb.innerHTML = "";
+  FX.forEach(x => {
+    if(x.g){ const g = document.createElement("div"); g.className = "group"; g.textContent = x.g; sb.appendChild(g); return; }
+    const d = document.createElement("div"); d.className = "sl";
+    const l = document.createElement("label"); l.textContent = x.l; l.htmlFor = "fx_"+x.k;
+    const o = document.createElement("output"); o.textContent = x.f(fx[x.k]);
+    const i = document.createElement("input"); i.type = "range"; i.id = "fx_"+x.k; i.min = x.min; i.max = x.max; i.step = x.step; i.value = fx[x.k];
+    i.oninput = () => { fx[x.k] = Number(i.value); o.textContent = x.f(fx[x.k]); rendered = null; };
+    i.onchange = () => { if(!["bpm","vol"].includes(x.k)){ presetName = "Réglage personnel"; document.querySelectorAll("#presets button").forEach(b => b.classList.remove("on")); } saveFx(); };
+    d.append(l, o, i); sb.appendChild(d);
+  });
+}
+function saveFx(){ store.set("fx", fx); store.set("preset", presetName); rendered = null; }
+
+function impulse(c, seconds){
+  const n = Math.max(1, Math.floor(c.sampleRate*seconds)), b = c.createBuffer(2, n, c.sampleRate);
+  for(let ch=0; ch<2; ch++){ const d = b.getChannelData(ch); for(let i=0;i<n;i++){ d[i] = (Math.random()*2-1) * Math.pow(1 - i/n, 2.6); } }
+  return b;
+}
+function satCurve(amount){
+  const k = amount*amount*60 + 0.0001, n = 2048, c = new Float32Array(n), norm = Math.tanh(k) || 1;
+  for(let i=0;i<n;i++){ const x = i*2/(n-1) - 1; c[i] = amount<=0 ? x : Math.tanh(k*x)/norm; }
+  return c;
+}
+async function renderFx(){
+  if(!current) return null;
+  const src = current.buf, sr = 48000, rate = Math.pow(2, fx.pitch/12);
+  const beat = 60/fx.bpm, echoT = beat*[1, 0.5, 0.75, 0.25][fx.div];
+  const voiceDur = src.duration/rate;
+  let tail = 0.15;
+  if(fx.rev>0) tail = Math.max(tail, fx.revSize);
+  if(fx.echo>0) tail = Math.max(tail, Math.min(8, echoT * Math.max(2, Math.log(0.02)/Math.log(Math.max(0.05, fx.fb/100)))));
+  let total = voiceDur + tail;
+  if($("snap").checked){ const bar = 240/fx.bpm; total = Math.ceil(total/bar - 1e-6)*bar; }
+  const c = new OfflineAudioContext(2, Math.ceil(total*sr), sr);
+
+  const s = c.createBufferSource(); s.buffer = src; s.playbackRate.value = rate;
+  const pre = c.createGain(); s.connect(pre);
+
+  // bruit de fond (souffle + craquements), présent pendant la voix
+  if(fx.noise>0 || fx.crackle>0){
+    const n = Math.ceil(voiceDur*sr), nb = c.createBuffer(1, n, sr), d = nb.getChannelData(0);
+    const hiss = Math.pow(fx.noise/100, 2)*0.05, cr = fx.crackle/100;
+    let lpv = 0;
+    for(let i=0;i<n;i++){
+      let v = (Math.random()*2-1)*hiss;
+      if(cr>0 && Math.random() < cr*0.0009){ lpv = (Math.random()*2-1)*(0.15+Math.random()*0.5)*cr; }
+      v += lpv; lpv *= 0.55;
+      d[i] = v;
+    }
+    const ns = c.createBufferSource(); ns.buffer = nb; ns.connect(pre); ns.start(0);
+  }
+
+  const hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = fx.hp; hp.Q.value = 0.7;
+  const hp2 = c.createBiquadFilter(); hp2.type = "highpass"; hp2.frequency.value = fx.hp; hp2.Q.value = 0.7;
+  const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = fx.lp; lp.Q.value = 0.7;
+  const lp2 = c.createBiquadFilter(); lp2.type = "lowpass"; lp2.frequency.value = fx.lp; lp2.Q.value = 0.7;
+  const ws = c.createWaveShaper(); ws.curve = satCurve(fx.sat/100); ws.oversample = "4x";
+  pre.connect(hp); hp.connect(hp2); hp2.connect(ws); ws.connect(lp); lp.connect(lp2);
+
+  const bus = c.createGain(); lp2.connect(bus);          // voix traitée (sèche)
+  if(fx.robot>0){
+    const a = fx.robot/100, cd = c.createDelay(0.05); cd.delayTime.value = 0.0062;
+    const cf = c.createGain(); cf.gain.value = 0.45 + 0.45*a;
+    const cw = c.createGain(); cw.gain.value = a*0.9;
+    lp2.connect(cd); cd.connect(cf); cf.connect(cd); cd.connect(cw); cw.connect(bus);
+  }
+  const out = c.createGain(); out.gain.value = fx.vol/100;
+  bus.connect(out);
+
+  if(fx.echo>0){
+    const dl = c.createDelay(4); dl.delayTime.value = Math.min(3.9, echoT);
+    const fbk = c.createGain(); fbk.gain.value = fx.fb/100;
+    const damp = c.createBiquadFilter(); damp.type = "lowpass"; damp.frequency.value = 4500;
+    const wet = c.createGain(); wet.gain.value = fx.echo/100;
+    bus.connect(dl); dl.connect(damp); damp.connect(fbk); fbk.connect(dl); damp.connect(wet); wet.connect(out);
+    if(fx.rev>0){ const toRev = c.createGain(); toRev.gain.value = 0.5; wet.connect(toRev); toRev._rev = true; bus._echoToRev = toRev; }
+  }
+  if(fx.rev>0){
+    const cv = c.createConvolver(); cv.buffer = impulse(c, fx.revSize);
+    const wet = c.createGain(); wet.gain.value = (fx.rev/100)*0.9;
+    bus.connect(cv); if(bus._echoToRev) bus._echoToRev.connect(cv);
+    cv.connect(wet); wet.connect(out);
+  }
+  out.connect(c.destination);
+  s.start(0);
+  const buf = await c.startRendering();
+
+  // lo-fi : réduction de définition, appliquée sur le résultat
+  if(fx.lofi>0){
+    const a = fx.lofi/100, hold = 1 + Math.round(a*14), levels = Math.pow(2, 16 - a*11);
+    for(let ch=0; ch<buf.numberOfChannels; ch++){
+      const d = buf.getChannelData(ch); let h = 0;
+      for(let i=0;i<d.length;i++){ if(i%hold===0) h = Math.round(d[i]*levels)/levels; d[i] = h; }
+    }
+  }
+  // niveau final
+  let peak = 0;
+  for(let ch=0; ch<buf.numberOfChannels; ch++){ const d = buf.getChannelData(ch); for(let i=0;i<d.length;i++){ const v = Math.abs(d[i]); if(v>peak) peak = v; } }
+  if(peak>0){
+    const target = 0.89 * ($("norm").checked ? 1 : Math.min(1, fx.vol/100));
+    const g = $("norm").checked ? (0.89*(fx.vol/100))/peak : (peak>0.98 ? 0.98/peak : 1);
+    if(g!==1) for(let ch=0; ch<buf.numberOfChannels; ch++){ const d = buf.getChannelData(ch); for(let i=0;i<d.length;i++) d[i] *= g; }
+  }
+  return buf;
+}
+async function getRendered(){
+  if(!rendered){ setStatus("stFx", "Application des effets…"); rendered = await renderFx(); drawWave(rendered); setStatus("stFx", ""); }
+  return rendered;
+}
+async function playFx(){ try{ const b = await getRendered(); if(b) playBuffer(b); }catch(e){ setStatus("stFx", "Les effets n'ont pas pu être appliqués : "+e.message, "err"); } }
+$("btnPlay").onclick = playFx;
+$("btnStop").onclick = stopPlay;
+$("btnPlayDry").onclick = () => { if(current) playBuffer(current.buf); };
+$("norm").onchange = () => { rendered = null; };
+$("btnDl").onclick = async () => {
+  try{
+    const b = await getRendered(); if(!b) return;
+    const fxName = (presetName==="Aucun effet" || current.name.includes(slug(presetName))) ? "" : "_"+slug(presetName);
+    const bpmTxt = String(fx.bpm).replace(".",",");
+    const name = current.name + fxName + "_" + bpmTxt + "bpm.wav";
+    const beats = Math.max(1, Math.round(b.duration*fx.bpm/60));
+    download(encodeWav(b, 24, {bpm:fx.bpm, beats:beats, snapped:$("snap").checked}), name);
+    const bars = b.duration*fx.bpm/240;
+    setStatus("stFx", "Fichier « "+name+" » enregistré dans votre dossier Téléchargements ("+fmtDur(b.duration)+($("snap").checked ? ", soit "+Math.round(bars)+" mesure"+(Math.round(bars)>1?"s":"")+" à "+bpmTxt+" BPM" : "")+").", "ok");
+  }catch(e){ setStatus("stFx", "Le fichier n'a pas pu être créé : "+e.message, "err"); }
+};
+function drawWave(buf){
+  const cv = $("wave"), g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  g.clearRect(0,0,W,H); if(!buf) return;
+  const d = buf.getChannelData(0), step = Math.max(1, Math.floor(d.length/W));
+  g.fillStyle = "#c8f04a";
+  for(let x=0;x<W;x++){
+    let m = 0; const a = x*step, b = Math.min(d.length, a+step);
+    for(let i=a;i<b;i+=Math.max(1, Math.floor(step/40))){ const v = Math.abs(d[i]); if(v>m) m = v; }
+    const h = Math.max(1, m*H); g.fillRect(x, (H-h)/2, 1, h);
+  }
+}
+
+/* ---------- Personnages ---------- */
+const CHARS = [
+  {id:"minuit",   cat:"Sombres", n:"Narrateur de minuit", d:"grave, posé, cinéma de nuit", voice:"orion", speed:0.92, wrap:["lower-pitch"], fx:{pitch:-2, hp:60, rev:22, revSize:3}},
+  {id:"tombe",    cat:"Sombres", n:"Outre-tombe", d:"très grave, lent, caverneux", voice:"zagan", speed:0.85, wrap:["slow","lower-pitch"], fx:{pitch:-5, sat:15, rev:40, revSize:4.5}},
+  {id:"murmure",  cat:"Sombres", n:"Murmure noir", d:"chuchoté, tout près du micro", voice:"carina", speed:0.9, wrap:["whisper"], fx:{hp:150, rev:18, revSize:2.2, echo:15, fb:30, div:2}},
+  {id:"prophete", cat:"Sombres", n:"Prophète", d:"solennel, autoritaire, grande salle", voice:"leo", speed:0.9, wrap:["slow"], fx:{pitch:-3, sat:20, rev:35, revSize:5}},
+  {id:"lointain", cat:"Sombres", n:"Voix du fond du couloir", d:"lointaine, étouffée, inquiétante", voice:"kepler", speed:0.92, wrap:[], fx:{pitch:-4, hp:200, lp:3200, rev:55, revSize:4}},
+  {id:"commandant", cat:"Techno", n:"Commandant", d:"sec, ferme, écho calé sur le tempo", voice:"atlas", speed:1, wrap:["emphasis"], fx:{pitch:-1, hp:180, sat:35, echo:22, fb:35, div:1}},
+  {id:"robot",    cat:"Techno", n:"Robot froid", d:"neutre, métallique", voice:"sal", speed:0.95, wrap:[], fx:{robot:55, hp:150, lp:8000, lofi:10}},
+  {id:"machine",  cat:"Techno", n:"Machine", d:"grave, très métallique, abîmée", voice:"rex", speed:1.05, wrap:[], fx:{robot:80, pitch:-3, sat:25, lofi:20}},
+  {id:"entrepot", cat:"Techno", n:"Annonce d'entrepôt", d:"mégaphone dans un hangar", voice:"perseus", speed:1, wrap:["loud"], fx:{hp:450, lp:3600, sat:70, rev:30, revSize:3.2}},
+  {id:"hypnose",  cat:"Techno", n:"Hypnose", d:"lente, douce, échos qui tournent", voice:"aurora", speed:0.85, wrap:["slow","soft"], fx:{hp:120, echo:35, fb:55, div:2, rev:25, revSize:3.5}},
+  {id:"pince",    cat:"Underground", n:"Pince-sans-rire", d:"grave, détaché, sec, sans effet de salle", voice:"lux", speed:0.95, wrap:[], fx:{pitch:-2, hp:90, sat:18}},
+  {id:"pirate",   cat:"Underground", n:"Radio pirate", d:"petite radio, souffle, grain", voice:"castor", speed:1, wrap:[], fx:{hp:260, lp:4200, sat:35, noise:30, crackle:10}},
+  {id:"repondeur",cat:"Underground", n:"Répondeur", d:"message laissé au téléphone", voice:"iris", speed:1, wrap:[], fx:{hp:420, lp:3000, sat:45, lofi:18}},
+  {id:"sermon",   cat:"Underground", n:"Sermon de cave", d:"monte en intensité, salle basse", voice:"helix", speed:0.95, wrap:["build-intensity"], fx:{hp:120, sat:30, rev:28, revSize:2, echo:18, fb:30, div:1}},
+  {id:"findenuit",cat:"Underground", n:"Confidence de fin de nuit", d:"douce, fatiguée, vieille bande", voice:"liora", speed:0.88, wrap:["soft"], fx:{lp:6500, noise:25, rev:12, revSize:1.5}}
+];
+let selChar = store.get("char", null);
+let delivery = store.get("delivery", []);
+let charCat = store.get("charCat", "Sombres");
+function wrapDelivery(text){ return (delivery||[]).reduce((t, tag) => "<"+tag+">"+t+"</"+tag+">", text); }
+function applyChar(c){
+  selChar = c.id; delivery = c.wrap.slice(); store.set("char", c.id); store.set("delivery", delivery);
+  if(voices.some(v => v.id===c.voice)){ selVoice = c.voice; store.set("voice", c.voice); }
+  $("speed").value = c.speed; $("speed").oninput();
+  fx = Object.assign({}, DEF, {bpm:fx.bpm, vol:fx.vol}, c.fx); presetName = c.n; saveFx(); renderFxUI();
+  charCat = c.cat; store.set("charCat", charCat);
+  renderChars(); renderVoices();
+}
+function renderChars(){
+  const cats = ["Sombres","Techno","Underground"], tb = $("charTabs"); tb.innerHTML = "";
+  cats.forEach(k => { const b = document.createElement("button"); b.textContent = k; if(k===charCat) b.className = "on"; b.onclick = () => { charCat = k; store.set("charCat", k); renderChars(); }; tb.appendChild(b); });
+  const box = $("chars"); box.innerHTML = "";
+  CHARS.filter(c => c.cat===charCat).forEach(c => {
+    const b = document.createElement("button"); b.className = "char"+(c.id===selChar?" sel":"");
+    const n = document.createElement("b"); n.textContent = c.n; const d = document.createElement("small"); d.textContent = c.d;
+    b.append(n, d); b.onclick = () => { applyChar(c); if(current) setStatus("stVoice", "Personnage « "+c.n+" » choisi. Cliquez sur « Créer la voix » pour l'entendre avec ce personnage.", "ok"); };
+    box.appendChild(b);
+  });
+}
+
+/* ---------- Exemple par lien web ou par nom d'artiste ---------- */
+document.querySelectorAll("#exTabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#exTabs button").forEach(x => x.classList.toggle("on", x===b));
+  $("exFilePane").classList.toggle("hidden", b.dataset.m!=="file");
+  $("exLinkPane").classList.toggle("hidden", b.dataset.m!=="link");
+  $("exArtistPane").classList.toggle("hidden", b.dataset.m!=="artist");
+  setStatus("stEx", "");
+});
+function pickJSON(txt){ const a = txt.indexOf("{"), b = txt.lastIndexOf("}"); if(a<0 || b<=a) throw new Error("Réponse inattendue du modèle. Réessayez."); return JSON.parse(txt.slice(a, b+1)); }
+async function askWithSearch(system, user){
+  // Essaie d'abord avec la recherche web du service ; sinon, sans recherche.
+  try{
+    const r = await fetch(API+"/responses", { method:"POST", headers:{"Authorization":"Bearer "+key(),"Content-Type":"application/json"},
+      body: JSON.stringify({ model:$("model").value, input:[{role:"system",content:system},{role:"user",content:user}], tools:[{type:"web_search"}] }) });
+    if(!r.ok) throw await apiError(r);
+    const j = await r.json();
+    let txt = typeof j.output_text==="string" ? j.output_text : "";
+    if(!txt) (j.output||[]).forEach(it => (it.content||[]).forEach(c => { if(typeof c.text==="string") txt += c.text; }));
+    return {data: pickJSON(txt), searched:true};
+  }catch(e){
+    if(/clé xAI/.test(e.message)) throw e;
+    return {data: await chatJSON(system, user, 0.3), searched:false};
+  }
+}
+async function styleFromRef(what, btn){
+  btn.disabled = true; setStatus("stEx", "Recherche du style de ce morceau…");
+  try{
+    key();
+    const ids = CHARS.map(c => c.id+" = "+c.n+" ("+c.d+")").join("; ");
+    const out = await askWithSearch(
+      "You help a music producer who wants an ORIGINAL spoken vocal in the same spirit as a reference track. Identify the reference and describe, in general terms only, how its spoken or sung vocal works. Never quote, translate or paraphrase its lyrics, and do not name its hooks or catchphrases. Reply with JSON only.",
+      "REFERENCE: "+what+"\n\nReply exactly as: {\"known\":true or false,\"title\":\"artist and track as identified\",\"style\":\"5 to 7 sentences in French describing the vocal style: type of voice (pitch, grain, energy), delivery and pace, attitude and mood, kinds of themes, how the sentences are built (length, repetition, address to the listener), and how the voice is usually processed (effects)\",\"character\":\"the id of the closest ready-made character from this list: "+ids+"\"}\nSet known to false if you cannot identify the reference with confidence; then leave style empty.");
+    const j = out.data;
+    if(!j.known || !j.style){ setStatus("stEx", "Je n'ai pas réussi à identifier ce morceau avec certitude. Essayez l'onglet « Artiste / morceau », ou décrivez le style à la main ci-dessous.", "warn"); }
+    else {
+      $("exText").value = "Dans l'esprit de : "+(j.title||what)+".\n"+j.style; store.set("exText", $("exText").value);
+      const c = CHARS.find(x => x.id===String(j.character||"").trim());
+      if(c) applyChar(c);
+      setStatus("stEx", "Style trouvé"+(out.searched?" (avec recherche web)":" (de mémoire, sans recherche web)")+"."+(c ? " Personnage le plus proche choisi à l'étape 3 : « "+c.n+" »." : ""), "ok");
+    }
+  }catch(e){ setStatus("stEx", e.message, "err"); }
+  btn.disabled = false;
+}
+$("btnLink").onclick = () => {
+  const u = $("exUrl").value.trim();
+  if(!/^https?:\/\/\S+$/.test(u)){ setStatus("stEx", "Collez l'adresse complète de la page du morceau (elle commence par https://).", "warn"); return; }
+  styleFromRef("the track at this web page: "+u, $("btnLink"));
+};
+$("btnArtist").onclick = () => {
+  const a = $("exArtist").value.trim(), t = $("exTrack").value.trim();
+  if(!a && !t){ setStatus("stEx", "Indiquez au moins un artiste ou un morceau.", "warn"); return; }
+  styleFromRef((t ? "the track \""+t+"\"" : "the typical vocal tracks")+(a ? " by the artist "+a : ""), $("btnArtist"));
+};
+
+/* ---------- Tempo du projet ---------- */
+$("bpm").value = fx.bpm; $("snap").checked = store.get("snap", true);
+$("bpm").onchange = () => { let v = Number($("bpm").value); if(!(v>=60 && v<=200)) v = 128; $("bpm").value = v; fx.bpm = v; saveFx(); };
+$("snap").onchange = () => { store.set("snap", $("snap").checked); rendered = null; };
+
+/* ---------- Mise à jour (application Mac) ---------- */
+const VS_VERSION = document.querySelector('meta[name="vs-version"]').content;
+if(window.vocalStudio && window.vocalStudio.checkUpdate){
+  $("btnUpdate").classList.remove("hidden"); $("stUpdate").textContent = "version "+VS_VERSION;
+  $("btnUpdate").onclick = async () => {
+    $("btnUpdate").disabled = true; $("stUpdate").textContent = "Recherche d'une mise à jour…";
+    try{
+      const r = await window.vocalStudio.checkUpdate(VS_VERSION);
+      if(r.status==="updated") $("stUpdate").textContent = "Mise à jour "+r.version+" installée, redémarrage…";
+      else if(r.status==="uptodate") $("stUpdate").textContent = "Vous avez la dernière version ("+VS_VERSION+").";
+      else $("stUpdate").textContent = r.message || "Mise à jour impossible pour l'instant.";
+    }catch(e){ $("stUpdate").textContent = "Mise à jour impossible pour l'instant."; }
+    $("btnUpdate").disabled = false;
+  };
+}
+
+/* ---------- Démarrage ---------- */
+$("apiKey").value = store.get("key", "");
+$("exText").value = store.get("exText", "");
+$("dur").value = store.get("dur", 20); $("durOut").textContent = $("dur").value+" s";
+const m0 = store.get("model", ""); if(m0){ $("model").innerHTML = "<option>"+m0+"</option>"; }
+renderChars(); renderVoices(); renderFxUI();
+if($("apiKey").value){ $("settings").classList.add("hidden"); loadModels().then(ok => { if(ok) loadVoices(); else $("settings").classList.remove("hidden"); }); }
+</script>
+</body>
+</html>
